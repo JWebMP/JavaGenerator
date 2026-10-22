@@ -1,6 +1,6 @@
 # Usage
 
-Use Java 25+ and Maven 4. The module inherits JWebMP 2.0.3-SNAPSHOT / GuicedEE 2.4.0 dependency management. From DevSuite:
+Use Java 25+ and Maven 4. The module inherits JWebMP 2.0.3-SNAPSHOT / GuicedEE 2.4.1 dependency management. From DevSuite:
 
 ```powershell
 .\mvnw.cmd -o '-P?jwebmp' -pl JWebMP/plugins/java-generator-client,JWebMP/plugins/java-generator -am test '-Dtest=DesignContractTest,JavaGeneratorTest' '-Dsurefire.failIfNoSpecifiedTests=false' '-Dexec.skip=true'
