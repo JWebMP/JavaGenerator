@@ -10,7 +10,7 @@
         <junit.jupiter.version>6.1.3</junit.jupiter.version><mockito.version>5.24.0</mockito.version>
     </properties>
     <dependencyManagement><dependencies>
-        <dependency><groupId>com.guicedee</groupId><artifactId>guicedee-bom</artifactId><version>${guicedee.version}</version><type>pom</type><scope>import</scope></dependency>
+        <dependency><groupId>guiced.net</groupId><artifactId>bom</artifactId><version>${guicedee.version}</version><type>pom</type><scope>import</scope></dependency>
     </dependencies></dependencyManagement>
     <dependencies>
         <dependency><groupId>com.jwebmp.plugins</groupId><artifactId>java-generator-client</artifactId><version>${project.version}</version></dependency>
