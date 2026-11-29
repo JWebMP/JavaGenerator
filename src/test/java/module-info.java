@@ -5,8 +5,15 @@ module com.jwebmp.java.generator.test {
     requires java.sql;
     requires com.jwebmp.webawesome;
     requires com.jwebmp.core.angular;
+
     uses com.jwebmp.java.generator.client.JavaSourceExporter;
-    provides com.jwebmp.java.generator.client.spi.JavaTypeAdapter with com.jwebmp.java.generator.test.JavaGeneratorTest.ConstructorAdapter;
+
+    provides com.jwebmp.java.generator.client.spi.JavaTypeAdapter with
+            com.jwebmp.java.generator.test.JavaGeneratorTest.ConstructorAdapter;
+
     exports com.jwebmp.java.generator.test;
-    opens com.jwebmp.java.generator.test to org.junit.platform.commons, tools.jackson.databind;
+
+    opens com.jwebmp.java.generator.test to
+            org.junit.platform.commons,
+            tools.jackson.databind;
 }

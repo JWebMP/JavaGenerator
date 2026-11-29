@@ -20,33 +20,55 @@ final class JavaSourceWriter {
     private final Set<String> locals = new HashSet<>();
     private int valueNumber;
 
-    JavaSourceWriter(JavaDesign design, JavaExportOptions options) { this.design = design; this.options = options; }
+    JavaSourceWriter(JavaDesign design, JavaExportOptions options) {
+        this.design = design;
+        this.options = options;
+    }
 
     JavaExportResult generate() {
         index(design.root());
         design.referencedComponents().forEach(this::index);
-        nodes.values().forEach(node -> { collect(node.construction()); node.mutations().forEach(this::collect); });
-        design.annotations().forEach(annotation -> { collectType(annotation.type()); annotation.members().values().forEach(this::collect); });
+        nodes.values().forEach(node -> {
+            collect(node.construction());
+            node.mutations().forEach(this::collect);
+        });
+        design.annotations().forEach(annotation -> {
+            collectType(annotation.type());
+            annotation.members().values().forEach(this::collect);
+        });
         JavaClassConfiguration configuration = design.configuration();
         configuration.imports().forEach(this::collectType);
         configuration.interfaces().forEach(this::collectType);
         modules.addAll(configuration.requiredModules());
-        if (types.contains(options.packageName() + "." + options.className())) throw fail("output", "Generated class would replace a referenced input type; choose a different package or class name");
+        if (types.contains(options.packageName() + "." + options.className()))
+            throw fail(
+                    "output",
+                    "Generated class would replace a referenced input type; choose a different package or class name");
         assignNames();
-        for (String imported : configuration.imports()) if (!name(imported).equals(simple(imported)))
-            throw fail("configuration.imports", "Snippet import collides with another type or the generated class: " + imported + "; use fully qualified names in snippets");
+        for (String imported : configuration.imports())
+            if (!name(imported).equals(simple(imported)))
+                throw fail(
+                        "configuration.imports",
+                        "Snippet import collides with another type or the generated class: " + imported
+                                + "; use fully qualified names in snippets");
         List<ComponentDesign> constructionOrder = constructionOrder();
         boolean subclass = options.outputStyle() == JavaExportOptions.OutputStyle.COMPONENT_SUBCLASS;
         if (subclass) validateSubclass();
         if (subclass) {
             JavaValue root = design.root().construction();
             // super(...) must be the first statement; complex constructor arguments belong in a factory.
-            String args = String.join(", ", root.values().stream().map(v -> constant(v, false)).toList());
+            String args = String.join(
+                    ", ", root.values().stream().map(v -> constant(v, false)).toList());
             line("super(" + args + ");");
         }
         for (ComponentDesign node : constructionOrder) {
             if (subclass && node == design.root()) line("var " + node.id() + " = this;");
-            else line("var " + node.id() + " = " + (node.construction().kind() == JavaValue.Kind.ACCESSOR ? expression(node.construction()) : constructor(node.construction())) + ";");
+            else
+                line("var " + node.id() + " = "
+                        + (node.construction().kind() == JavaValue.Kind.ACCESSOR
+                                ? expression(node.construction())
+                                : constructor(node.construction()))
+                        + ";");
         }
         // Clear constructor-created children before attaching the design hierarchy.
         for (ComponentDesign node : nodes.values()) line(node.id() + ".getChildren().clear();");
@@ -55,42 +77,70 @@ final class JavaSourceWriter {
         for (ComponentDesign node : nodes.values()) {
             line("");
             for (JavaMutation mutation : node.mutations()) {
-                if (mutation.accessors().equals(List.of("getChildren")) && mutation.method().equals("clear")) continue;
+                if (mutation.accessors().equals(List.of("getChildren"))
+                        && mutation.method().equals("clear")) continue;
                 mutation(node.id(), mutation);
             }
         }
         if (!configuration.body().isEmpty()) {
-            if (!locals.add("component")) throw fail("configuration.body", "The snippet alias component conflicts with a design identifier");
+            if (!locals.add("component"))
+                throw fail("configuration.body", "The snippet alias component conflicts with a design identifier");
             line("var component = " + design.root().id() + ";");
             configuration.body().forEach(this::bodySnippet);
         }
         if (!subclass) line("return " + design.root().id() + ";");
         String rootType = name(design.root().construction().type());
-        StringBuilder source = new StringBuilder(HEADER).append("package ").append(options.packageName()).append(";\n\n");
-        for (String type : types) if (name(type).equals(simple(type)) && !type.startsWith("java.lang.")
-                && !type.equals(options.packageName() + "." + options.className())) source.append("import ").append(type).append(";\n");
+        StringBuilder source = new StringBuilder(HEADER)
+                .append("package ")
+                .append(options.packageName())
+                .append(";\n\n");
+        for (String type : types)
+            if (name(type).equals(simple(type))
+                    && !type.startsWith("java.lang.")
+                    && !type.equals(options.packageName() + "." + options.className()))
+                source.append("import ").append(type).append(";\n");
         if (!types.isEmpty()) source.append('\n');
-        if (subclass) for (JavaAnnotation annotation : design.annotations()) source.append(annotation(annotation.type(), annotation.members())).append('\n');
-        for (String annotation : configuration.annotations()) source.append(normalize(annotation)).append('\n');
+        if (subclass)
+            for (JavaAnnotation annotation : design.annotations())
+                source.append(annotation(annotation.type(), annotation.members()))
+                        .append('\n');
+        for (String annotation : configuration.annotations())
+            source.append(normalize(annotation)).append('\n');
         source.append("@SuppressWarnings({\"rawtypes\", \"unchecked\"})\npublic ");
         source.append(subclass ? "class " : "final class ").append(options.className());
         if (subclass) source.append(" extends ").append(rootType);
-        if (!configuration.interfaces().isEmpty()) source.append(" implements ")
-                .append(String.join(", ", configuration.interfaces().stream().distinct().map(this::name).toList()));
+        if (!configuration.interfaces().isEmpty())
+            source.append(" implements ")
+                    .append(String.join(
+                            ", ",
+                            configuration.interfaces().stream()
+                                    .distinct()
+                                    .map(this::name)
+                                    .toList()));
         source.append(" {\n");
         configuration.fields().forEach(field -> classSnippet(source, field));
         if (subclass) source.append("    public ").append(options.className()).append("() {\n");
-        else source.append("    private ").append(options.className()).append("() { }\n\n    public static ").append(rootType)
-                .append(' ').append(options.methodName()).append("() {\n");
+        else
+            source.append("    private ")
+                    .append(options.className())
+                    .append("() { }\n\n    public static ")
+                    .append(rootType)
+                    .append(' ')
+                    .append(options.methodName())
+                    .append("() {\n");
         source.append(body).append("    }\n");
         configuration.methods().forEach(method -> classSnippet(source, method));
         source.append("}\n");
         Map<String, String> files = new TreeMap<>();
         files.put(options.packageName().replace('.', '/') + "/" + options.className() + ".java", source.toString());
         if (options.moduleName() != null) {
-            StringBuilder module = new StringBuilder(HEADER).append("module ").append(options.moduleName()).append(" {\n");
-            for (String dependency : modules) if (!dependency.equals("java.base") && !dependency.equals(options.moduleName()))
-                module.append("    requires ").append(dependency).append(";\n");
+            StringBuilder module = new StringBuilder(HEADER)
+                    .append("module ")
+                    .append(options.moduleName())
+                    .append(" {\n");
+            for (String dependency : modules)
+                if (!dependency.equals("java.base") && !dependency.equals(options.moduleName()))
+                    module.append("    requires ").append(dependency).append(";\n");
             module.append("    exports ").append(options.packageName()).append(";\n}\n");
             files.put("module-info.java", module.toString());
         }
@@ -105,7 +155,11 @@ final class JavaSourceWriter {
             throw fail(node.id(), "Component construction type does not implement IComponentHierarchyBase");
         node.children().forEach(this::index);
     }
-    private void collect(JavaMutation mutation) { mutation.arguments().forEach(this::collect); }
+
+    private void collect(JavaMutation mutation) {
+        mutation.arguments().forEach(this::collect);
+    }
+
     private void collect(JavaValue value) {
         if (value.type() != null) collectType(value.type());
         switch (value.kind()) {
@@ -114,13 +168,18 @@ final class JavaSourceWriter {
             case MAP -> collectType("java.util.LinkedHashMap");
             case FLOAT -> collectType("java.lang.Float");
             case DOUBLE -> collectType("java.lang.Double");
-            default -> { }
+            default -> {}
         }
-        if (value.kind() == JavaValue.Kind.REFERENCE && !nodes.containsKey(value.text())) throw fail(value.text(), "Unresolved component reference");
+        if (value.kind() == JavaValue.Kind.REFERENCE && !nodes.containsKey(value.text()))
+            throw fail(value.text(), "Unresolved component reference");
         value.values().forEach(this::collect);
-        value.entries().forEach(entry -> { collect(entry.key()); collect(entry.value()); });
+        value.entries().forEach(entry -> {
+            collect(entry.key());
+            collect(entry.value());
+        });
         value.mutations().forEach(this::collect);
     }
+
     private void collectType(String type) {
         String base = type;
         while (base.endsWith("[]")) base = base.substring(0, base.length() - 2);
@@ -134,77 +193,118 @@ final class JavaSourceWriter {
                 // Classpath hosts still need real JPMS names when exporting a descriptor.
                 try {
                     var origin = resolved.getProtectionDomain().getCodeSource();
-                    if (origin != null) for (var module : ModuleFinder.of(Path.of(origin.getLocation().toURI())).findAll()) modules.add(module.descriptor().name());
+                    if (origin != null)
+                        for (var module : ModuleFinder.of(
+                                        Path.of(origin.getLocation().toURI()))
+                                .findAll()) modules.add(module.descriptor().name());
                 } catch (Exception e) {
-                    if (options.moduleName() != null) throw new JavaExportException(base, "Cannot discover module metadata for this type", e);
+                    if (options.moduleName() != null)
+                        throw new JavaExportException(base, "Cannot discover module metadata for this type", e);
                 }
             }
         } else if (options.moduleName() != null) {
-            throw fail(base, "Type must be available to discover its module; add its library or omit module descriptor generation");
+            throw fail(
+                    base,
+                    "Type must be available to discover its module; add its library or omit module descriptor generation");
         }
     }
+
     private void assignNames() {
         Map<String, List<String>> groups = new HashMap<>();
-        for (String type : types) groups.computeIfAbsent(simple(type), ignored -> new ArrayList<>()).add(type);
-        for (String type : types) names.put(type, groups.get(simple(type)).size() == 1 && !simple(type).equals(options.className()) ? simple(type) : type);
+        for (String type : types)
+            groups.computeIfAbsent(simple(type), ignored -> new ArrayList<>()).add(type);
+        for (String type : types)
+            names.put(
+                    type,
+                    groups.get(simple(type)).size() == 1 && !simple(type).equals(options.className())
+                            ? simple(type)
+                            : type);
     }
+
     private String name(String type) {
         if (type.endsWith("[]")) return name(type.substring(0, type.length() - 2)) + "[]";
         return names.getOrDefault(type, type);
     }
-    private static String simple(String type) { return type.substring(type.lastIndexOf('.') + 1); }
+
+    private static String simple(String type) {
+        return type.substring(type.lastIndexOf('.') + 1);
+    }
+
     private List<ComponentDesign> constructionOrder() {
         List<ComponentDesign> order = new ArrayList<>();
         Set<String> visiting = new HashSet<>(), visited = new HashSet<>();
         for (ComponentDesign node : nodes.values()) constructAfterDependencies(node, visiting, visited, order);
         return order;
     }
-    private void constructAfterDependencies(ComponentDesign node, Set<String> visiting, Set<String> visited, List<ComponentDesign> order) {
+
+    private void constructAfterDependencies(
+            ComponentDesign node, Set<String> visiting, Set<String> visited, List<ComponentDesign> order) {
         if (visited.contains(node.id())) return;
         if (!visiting.add(node.id())) throw fail(node.id(), "Cyclic constructor references");
-        for (String ref : references(node.construction())) constructAfterDependencies(nodes.get(ref), visiting, visited, order);
-        visiting.remove(node.id()); visited.add(node.id()); order.add(node);
+        for (String ref : references(node.construction()))
+            constructAfterDependencies(nodes.get(ref), visiting, visited, order);
+        visiting.remove(node.id());
+        visited.add(node.id());
+        order.add(node);
     }
+
     private Set<String> references(JavaValue value) {
         Set<String> refs = new LinkedHashSet<>();
         if (value.kind() == JavaValue.Kind.REFERENCE) refs.add(value.text());
         value.values().forEach(v -> refs.addAll(references(v)));
-        value.entries().forEach(e -> { refs.addAll(references(e.key())); refs.addAll(references(e.value())); });
+        value.entries().forEach(e -> {
+            refs.addAll(references(e.key()));
+            refs.addAll(references(e.value()));
+        });
         value.mutations().forEach(m -> m.arguments().forEach(v -> refs.addAll(references(v))));
         return refs;
     }
+
     private void validateSubclass() {
-        if (design.root().construction().kind() != JavaValue.Kind.CONSTRUCT) throw fail("root", "An accessor-owned root must use FACTORY output");
+        if (design.root().construction().kind() != JavaValue.Kind.CONSTRUCT)
+            throw fail("root", "An accessor-owned root must use FACTORY output");
         Class<?> root = resolve(design.root().construction().type());
-        if (root != null && (Modifier.isFinal(root.getModifiers()) || root.isSealed() || root.isInterface() || Modifier.isAbstract(root.getModifiers())))
+        if (root != null
+                && (Modifier.isFinal(root.getModifiers())
+                        || root.isSealed()
+                        || root.isInterface()
+                        || Modifier.isAbstract(root.getModifiers())))
             throw fail("root", "Root type cannot be exported as a concrete subclass; use FACTORY");
-        if (!references(design.root().construction()).isEmpty()) throw fail("root", "Subclass super constructor cannot reference another component");
+        if (!references(design.root().construction()).isEmpty())
+            throw fail("root", "Subclass super constructor cannot reference another component");
     }
+
     private void mutation(String target, JavaMutation mutation) {
         List<String> arguments = new ArrayList<>();
         for (JavaValue value : mutation.arguments()) arguments.add(expression(value));
         StringBuilder receiver = new StringBuilder(target);
-        for (String accessor : mutation.accessors()) receiver.append('.').append(accessor).append("()");
+        for (String accessor : mutation.accessors())
+            receiver.append('.').append(accessor).append("()");
         line(receiver + "." + mutation.method() + "(" + String.join(", ", arguments) + ");");
     }
+
     private String constructor(JavaValue value) {
         List<String> arguments = new ArrayList<>();
         for (JavaValue argument : value.values()) arguments.add(expression(argument));
         return "new " + name(value.type()) + "(" + String.join(", ", arguments) + ")";
     }
+
     private String expression(JavaValue value) {
         switch (value.kind()) {
             case ACCESSOR -> {
-                String access = "(" + name(value.type()) + ") ((" + expression(value.values().getFirst()) + ")." + value.text() + "())";
+                String access = "(" + name(value.type()) + ") (("
+                        + expression(value.values().getFirst()) + ")." + value.text() + "())";
                 if (value.mutations().isEmpty()) return access;
-                String local = local(); line("var " + local + " = " + access + ";");
+                String local = local();
+                line("var " + local + " = " + access + ";");
                 value.mutations().forEach(m -> mutation(local, m));
                 return local;
             }
             case CONSTRUCT -> {
                 String constructor = constructor(value);
                 if (value.mutations().isEmpty()) return constructor;
-                String local = local(); line("var " + local + " = " + constructor + ";");
+                String local = local();
+                line("var " + local + " = " + constructor + ";");
                 value.mutations().forEach(m -> mutation(local, m));
                 return local;
             }
@@ -218,14 +318,26 @@ final class JavaSourceWriter {
                 for (JavaValue element : value.values()) values.add(expression(element));
                 String type = value.type();
                 int dimensions = 1;
-                while (type.endsWith("[]")) { dimensions++; type = type.substring(0, type.length() - 2); }
+                while (type.endsWith("[]")) {
+                    dimensions++;
+                    type = type.substring(0, type.length() - 2);
+                }
                 return "new " + name(type) + "[]".repeat(dimensions) + " {" + String.join(", ", values) + "}";
             }
             case LIST, SET, MAP -> {
                 String local = local();
-                String type = value.type() != null ? value.type() : switch (value.kind()) { case LIST -> "java.util.ArrayList"; case SET -> "java.util.LinkedHashSet"; default -> "java.util.LinkedHashMap"; };
+                String type = value.type() != null
+                        ? value.type()
+                        : switch (value.kind()) {
+                            case LIST -> "java.util.ArrayList";
+                            case SET -> "java.util.LinkedHashSet";
+                            default -> "java.util.LinkedHashMap";
+                        };
                 line("var " + local + " = new " + name(type) + "();");
-                for (JavaValue element : value.values()) { String expression = expression(element); line(local + ".add(" + expression + ");"); }
+                for (JavaValue element : value.values()) {
+                    String expression = expression(element);
+                    line(local + ".add(" + expression + ");");
+                }
                 for (JavaValue.Entry entry : value.entries()) {
                     String key = expression(entry.key()), element = expression(entry.value());
                     line(local + ".put(" + key + ", " + element + ");");
@@ -233,14 +345,18 @@ final class JavaSourceWriter {
                 return local;
             }
             case ANNOTATION -> throw fail("value", "Annotation values can only appear in annotation metadata");
-            default -> { return constant(value, false); }
+            default -> {
+                return constant(value, false);
+            }
         }
     }
+
     private String annotation(String type, Map<String, JavaValue> members) {
         List<String> args = new ArrayList<>();
         members.forEach((key, value) -> args.add(key + " = " + constant(value, true)));
         return "@" + name(type) + (args.isEmpty() ? "" : "(" + String.join(", ", args) + ")");
     }
+
     private String constant(JavaValue value, boolean annotation) {
         try {
             return switch (value.kind()) {
@@ -250,11 +366,13 @@ final class JavaSourceWriter {
                 }
                 case STRING -> quote(Objects.requireNonNull(value.text()), '"');
                 case CHARACTER -> {
-                    if (value.text() == null || value.text().length() != 1) throw fail("character", "Exactly one UTF-16 character is required");
+                    if (value.text() == null || value.text().length() != 1)
+                        throw fail("character", "Exactly one UTF-16 character is required");
                     yield quote(value.text(), '\'');
                 }
                 case BOOLEAN -> {
-                    if (!Set.of("true", "false").contains(value.text())) throw fail("boolean", "Invalid boolean literal");
+                    if (!Set.of("true", "false").contains(value.text()))
+                        throw fail("boolean", "Invalid boolean literal");
                     yield value.text();
                 }
                 case BYTE -> "(byte) " + Byte.parseByte(value.text());
@@ -270,14 +388,21 @@ final class JavaSourceWriter {
                     yield value.text();
                 }
                 case ARRAY -> {
-                    if (!annotation) throw fail("constructor", "Use FACTORY for complex superclass constructor arguments");
-                    yield "{" + String.join(", ", value.values().stream().map(v -> constant(v, true)).toList()) + "}";
+                    if (!annotation)
+                        throw fail("constructor", "Use FACTORY for complex superclass constructor arguments");
+                    yield "{"
+                            + String.join(
+                                    ", ",
+                                    value.values().stream()
+                                            .map(v -> constant(v, true))
+                                            .toList()) + "}";
                 }
                 case ANNOTATION -> {
                     if (!annotation) throw fail("annotation", "Nested annotations are metadata only");
                     Map<String, JavaValue> members = new TreeMap<>();
                     for (JavaValue.Entry entry : value.entries()) {
-                        if (entry.key().kind() != JavaValue.Kind.STRING) throw fail("annotation", "Member keys must be names");
+                        if (entry.key().kind() != JavaValue.Kind.STRING)
+                            throw fail("annotation", "Member keys must be names");
                         JavaNames.identifier(entry.key().text());
                         members.put(entry.key().text(), entry.value());
                     }
@@ -285,8 +410,11 @@ final class JavaSourceWriter {
                 }
                 default -> throw fail("constant", "Not a Java constant: " + value.kind());
             };
-        } catch (NumberFormatException e) { throw new JavaExportException("literal", "Invalid " + value.kind() + " literal", e); }
+        } catch (NumberFormatException e) {
+            throw new JavaExportException("literal", "Invalid " + value.kind() + " literal", e);
+        }
     }
+
     private String floating(String text, boolean single) {
         double number = single ? Float.parseFloat(text) : Double.parseDouble(text);
         String type = name(single ? "java.lang.Float" : "java.lang.Double");
@@ -295,6 +423,7 @@ final class JavaSourceWriter {
         if (number == Double.NEGATIVE_INFINITY) return type + ".NEGATIVE_INFINITY";
         return (single ? Float.toString((float) number) : Double.toString(number)) + (single ? "f" : "d");
     }
+
     static String quote(String value, char delimiter) {
         StringBuilder escaped = new StringBuilder().append(delimiter);
         for (char ch : value.toCharArray()) {
@@ -315,29 +444,54 @@ final class JavaSourceWriter {
         }
         return escaped.append(delimiter).toString();
     }
+
     private String local() {
         String value;
-        do { value = "exportValue" + valueNumber++; } while (!locals.add(value));
+        do {
+            value = "exportValue" + valueNumber++;
+        } while (!locals.add(value));
         return value;
     }
-    private void line(String text) { body.append(text.isEmpty() ? "\n" : "        " + text + "\n"); }
-    private void bodySnippet(String snippet) { normalize(snippet).lines().forEach(this::line); }
-    private static void classSnippet(StringBuilder source, String snippet) {
-        source.append('\n'); normalize(snippet).lines().forEach(line -> source.append("    ").append(line).append('\n'));
+
+    private void line(String text) {
+        body.append(text.isEmpty() ? "\n" : "        " + text + "\n");
     }
-    private static String normalize(String snippet) { return snippet.replace("\r\n", "\n").replace('\r', '\n').strip(); }
-    private static boolean primitive(String type) { return Set.of("boolean", "byte", "short", "int", "long", "float", "double", "char", "void").contains(type); }
+
+    private void bodySnippet(String snippet) {
+        normalize(snippet).lines().forEach(this::line);
+    }
+
+    private static void classSnippet(StringBuilder source, String snippet) {
+        source.append('\n');
+        normalize(snippet)
+                .lines()
+                .forEach(line -> source.append("    ").append(line).append('\n'));
+    }
+
+    private static String normalize(String snippet) {
+        return snippet.replace("\r\n", "\n").replace('\r', '\n').strip();
+    }
+
+    private static boolean primitive(String type) {
+        return Set.of("boolean", "byte", "short", "int", "long", "float", "double", "char", "void")
+                .contains(type);
+    }
+
     private static Class<?> resolve(String canonical) {
         ClassLoader loader = Thread.currentThread().getContextClassLoader();
         String binary = canonical;
         while (true) {
-            try { return Class.forName(binary, false, loader == null ? JavaSourceWriter.class.getClassLoader() : loader); }
-            catch (ClassNotFoundException ignored) {
+            try {
+                return Class.forName(binary, false, loader == null ? JavaSourceWriter.class.getClassLoader() : loader);
+            } catch (ClassNotFoundException ignored) {
                 int separator = binary.lastIndexOf('.');
                 if (separator < 0) return null;
                 binary = binary.substring(0, separator) + "$" + binary.substring(separator + 1);
             }
         }
     }
-    private static JavaExportException fail(String path, String message) { return new JavaExportException(path, message); }
+
+    private static JavaExportException fail(String path, String message) {
+        return new JavaExportException(path, message);
+    }
 }
