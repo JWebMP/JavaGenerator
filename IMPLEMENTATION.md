@@ -12,7 +12,7 @@
 | Explicit class source contributions and repeatable annotations | java-generator-client / annotations |
 | Versioned JSON document persistence | JavaDesignIO |
 | Conflict-checked output writing | JavaExportFiles |
-| Explicit CLI / optional GuicedEE startup | JavaGeneratorBootstrap |
+| Explicit CLI / optional Guiced startup | JavaGeneratorBootstrap |
 
 Capture indexes hierarchy nodes by identity before reading state. It keeps parent/page pointers outside the design and turns references to in-tree components into symbolic IDs. Private state is read through Jackson AnnotatedField, using the opens already provided for serialization; public setters/accessors form the emitted reconstruction contract. Built-in mappings cover core state; adapters and automatic bean/record capture cover plugin state.
 

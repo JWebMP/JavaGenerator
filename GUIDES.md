@@ -1,6 +1,6 @@
 # Usage
 
-Use Java 25+ and Maven 4. The module inherits JWebMP 2.0.3-SNAPSHOT / GuicedEE 2.4.1 dependency management. From DevSuite:
+Use Java 25+ and Maven 4. The module inherits JWebMP 2.0.3-SNAPSHOT / Guiced 2.4.1 dependency management. From DevSuite:
 
 ```powershell
 .\mvnw.cmd -o '-P?jwebmp' -pl JWebMP/plugins/java-generator-client,JWebMP/plugins/java-generator -am test '-Dtest=DesignContractTest,JavaGeneratorTest' '-Dsurefire.failIfNoSpecifiedTests=false' '-Dexec.skip=true'
@@ -30,7 +30,7 @@ Input follows the existing JWebMP component JSON contract. Each component has it
 }
 ```
 
-The reader registers JWebMPJacksonModule and delegates reconstruction to IComponentBase.from, including nested child discriminators. It does not start GuicedEE. Constructors of the selected component types run during reconstruction; the hosting editor controls its supported component catalog. Component JSON fidelity is governed by JWebMP's existing Jackson contract. In-memory capture also supports state excluded from component JSON, such as dependency URLs mapped by core adapters. This library supplies the generation boundary; an HTTP endpoint and frontend editor belong to the host application.
+The reader registers JWebMPJacksonModule and delegates reconstruction to IComponentBase.from, including nested child discriminators. It does not start Guiced. Constructors of the selected component types run during reconstruction; the hosting editor controls its supported component catalog. Component JSON fidelity is governed by JWebMP's existing Jackson contract. In-memory capture also supports state excluded from component JSON, such as dependency URLs mapped by core adapters. This library supplies the generation boundary; an HTTP endpoint and frontend editor belong to the host application.
 
 ## Export existing components
 
@@ -102,4 +102,4 @@ Pass adapters explicitly through `new JavaGenerator(List.of(adapter))`, or publi
 
 Default writes create files or accept identical content. A differing existing file is a conflict before any output is written. Choose ExistingFiles.OVERWRITE explicitly to regenerate owned output. Keep handwritten behavior in a separate class or take ownership of a one-time export. The library never commits or publishes files.
 
-The CLI entrypoint is JavaGeneratorBootstrap. Use `--component-json component.json package.name ClassName output-source-root` for the frontend path, or `design.json package.name ClassName output-source-root` for a saved internal design. Both emit factories and run without bootstrapping GuicedEE. A zero-argument invocation is an explicit host bootstrap.
+The CLI entrypoint is JavaGeneratorBootstrap. Use `--component-json component.json package.name ClassName output-source-root` for the frontend path, or `design.json package.name ClassName output-source-root` for a saved internal design. Both emit factories and run without bootstrapping Guiced. A zero-argument invocation is an explicit host bootstrap.
