@@ -174,9 +174,12 @@ final class ComponentCapture implements JavaCaptureContext {
         }
         Method renderIdGetter = method(source.getClass(), "isRenderIDAttibute");
         Method idGetter = getter(source.getClass(), "ID");
-        if (idGetter != null
-                && (options.idPolicy() == JavaExportOptions.IdPolicy.PRESERVE_ALL || explicitId(source, path)))
+        Object attributes = existingField(source, "attributes", path);
+        if (options.idPolicy() == JavaExportOptions.IdPolicy.PRESERVE_ALL && idGetter != null) {
             result.add(JavaMutation.call("setID", value(invoke(idGetter, source, path + ".id"), path + ".id")));
+        } else if (attributes instanceof Map<?, ?> map && map.get("id") instanceof String explicitId) {
+            result.add(JavaMutation.call("setID", value(explicitId, path + ".id")));
+        }
         if (renderIdGetter != null)
             result.add(JavaMutation.call(
                     "setRenderIDAttribute",
@@ -202,11 +205,6 @@ final class ComponentCapture implements JavaCaptureContext {
                 "getAttributes", "getStyles", "getOverrideAttributes", "getOption", "getProperties", "getJsonObjects"))
             copyMap(source, accessor, result, path);
         copyCollection(source, "getClasses", result, path);
-    }
-
-    private boolean explicitId(Object source, String path) {
-        Object attributes = existingField(source, "attributes", path);
-        return attributes instanceof Map<?, ?> map && map.containsKey("id");
     }
 
     private void copyMap(Object source, String accessor, List<JavaMutation> target, String path) {
