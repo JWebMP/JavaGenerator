@@ -52,7 +52,9 @@ public class JavaGeneratorTest {
                     {"componentClass":"com.jwebmp.core.base.html.Paragraph","text":"Nested content"}]}
                 """;
         var result = generator.exportJson(json, OPTIONS);
+        assertEquals(result.javaSource(), generator.exportJson(json, OPTIONS).javaSource());
         var restored = (DivSimple<?>) instantiate(result, false);
+        assertEquals("frontend", restored.getID());
         assertEquals("Frontend title", restored.getText());
         assertEquals("builder", restored.getAttributes().get("data-origin"));
         assertEquals("grid", restored.getStyles().get("display"));
