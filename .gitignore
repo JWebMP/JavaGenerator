@@ -4,3 +4,4 @@
 /logs/
 /.idea/
 /.env.local
+/.mvn/target/
