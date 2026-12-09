@@ -10,12 +10,20 @@ import java.util.*;
 public final class JavaGenerator implements JavaSourceExporter {
     private final List<JavaTypeAdapter> adapters;
 
+/**
+ * Creates a generator that uses the {@link JavaTypeAdapter} services found on the module path plus the built in core adapter.
+ */
     public JavaGenerator() {
         this(ServiceLoader.load(JavaTypeAdapter.class).stream()
                 .map(ServiceLoader.Provider::get)
                 .toList());
     }
 
+/**
+ * Creates a generator with explicit adapters plus the built in core adapter. Adapters with a higher priority are tried first.
+ *
+ * @param adapters the trusted type adapters
+ */
     public JavaGenerator(Collection<? extends JavaTypeAdapter> adapters) {
         List<JavaTypeAdapter> all = new ArrayList<>(adapters);
         all.add(new CoreTypeAdapter());

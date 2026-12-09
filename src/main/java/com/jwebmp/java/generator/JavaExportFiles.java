@@ -15,10 +15,27 @@ public final class JavaExportFiles {
 
     private JavaExportFiles() {}
 
+/**
+ * Writes the generated files below a source root, refusing to change files that already differ.
+ *
+ * @param result the export result
+ * @param sourceRoot the directory the generated relative paths are resolved against
+ * @return the written (or already identical) files
+ * @throws IOException when a path escapes the root, passes through a link, or an existing file differs
+ */
     public static List<Path> write(JavaExportResult result, Path sourceRoot) throws IOException {
         return write(result, sourceRoot, ExistingFiles.CREATE_OR_IDENTICAL);
     }
 
+/**
+ * Writes the generated files below a source root. Every path is checked before the first file is written.
+ *
+ * @param result the export result
+ * @param sourceRoot the directory the generated relative paths are resolved against
+ * @param policy whether differing existing files are rejected or overwritten
+ * @return the written (or already identical) files
+ * @throws IOException when a path escapes the root, passes through a link, or a conflict is not allowed by the policy
+ */
     public static List<Path> write(JavaExportResult result, Path sourceRoot, ExistingFiles policy) throws IOException {
         Objects.requireNonNull(policy);
         Path root = sourceRoot.toAbsolutePath().normalize();

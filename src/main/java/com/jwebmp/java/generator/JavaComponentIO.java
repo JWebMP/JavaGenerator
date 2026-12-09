@@ -23,6 +23,13 @@ public final class JavaComponentIO {
         }
     }
 
+/**
+ * Reconstructs a JWebMP component tree from component JSON.
+ *
+ * @param json JWebMP component JSON with a {@code componentClass} on every node
+ * @return the root component
+ * @throws JavaExportException when the document cannot be read or is not a hierarchy component
+ */
     public static IComponentHierarchyBase<?, ?> fromJson(String json) {
         configureMapper();
         try {
@@ -36,6 +43,14 @@ public final class JavaComponentIO {
         }
     }
 
+/**
+ * Reads UTF-8 component JSON from a file and reconstructs the component tree.
+ *
+ * @param path the JSON file
+ * @return the root component
+ * @throws IOException when the file cannot be read
+ * @throws JavaExportException when the document cannot be read or is not a hierarchy component
+ */
     public static IComponentHierarchyBase<?, ?> read(Path path) throws IOException {
         return fromJson(Files.readString(path, StandardCharsets.UTF_8));
     }
